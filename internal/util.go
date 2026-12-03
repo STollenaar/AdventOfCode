@@ -1,11 +1,23 @@
+// Package internal holds the shared helpers used by every Advent of Code
+// solution in this repo: input reading, a generic 2D grid, points and a
+// simple queue.
 package internal
 
 import "math"
 
+// abs returns the absolute value of a.
+// It is unexported, so it is only usable inside this package (e.g. Grid.DrawLine).
 func abs(a int) int {
 	return int(math.Abs(float64(a)))
 }
 
+// SplitStringByN cuts s into consecutive chunks of n characters.
+//
+//	SplitStringByN("abcdef", 2) => ["ab", "cd", "ef"]
+//
+// An n <= 0 returns an empty slice and an empty s returns [""].
+// Note: len(s) must be a multiple of n, otherwise the last slice goes out of
+// range and the function panics.
 func SplitStringByN(s string, n int) []string {
 	if n <= 0 {
 		return []string{} // Handle invalid n
