@@ -34,3 +34,15 @@ func SplitStringByN(s string, n int) []string {
 	}
 	return chunks
 }
+
+type Number interface {
+	~int | ~int32 | ~int64 | ~float32 | ~float64
+}
+
+func Sum[T Number](nums []T) T {
+	var total T
+	for _, num := range nums {
+		total += num
+	}
+	return total
+}
