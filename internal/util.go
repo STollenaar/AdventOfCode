@@ -46,3 +46,18 @@ func Sum[T Number](nums []T) T {
 	}
 	return total
 }
+
+func Subtract[T comparable](main, sub []T) []T {
+	exclude := make(map[T]struct{}, len(sub))
+	for _, item := range sub {
+		exclude[item] = struct{}{}
+	}
+
+	var result []T
+	for _, item := range main {
+		if _, found := exclude[item]; !found {
+			result = append(result, item)
+		}
+	}
+	return result
+}
