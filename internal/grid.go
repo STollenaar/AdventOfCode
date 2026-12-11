@@ -3,6 +3,7 @@ package internal
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Row is one horizontal line of a Grid. Index into it with x.
@@ -363,4 +364,53 @@ func (g *Grid[T]) GetNeighbours(x, y int) (adj map[string]T) {
 		}
 	}
 	return
+}
+
+// NewGrid builds a grid with one cell per character of each line.
+func NewGrid(lines []string) (g Grid[string]) {
+	for _, line := range lines {
+		g.AddRow(strings.Split(line, ""))
+	}
+	return g
+}
+
+// InBounds reports whether c is a cell of the grid.
+func (g *Grid[T]) InBounds(c Coord) bool {
+	return c.Y >= 0 && c.Y < len(g.Rows) && c.X >= 0 && c.X < len(g.Rows[c.Y])
+}
+
+// FindAll returns the position of every cell equal to v, in reading order.
+func (g *Grid[T]) FindAll(v T) (found []Coord) {
+	for y, row := range g.Rows {
+		for x, cell := range row {
+			if cell == v {
+				found = append(found, Coord{x, y})
+			}
+		}
+	}
+	return found
+}
+
+// Distances does one breadth-first search from all starts at once, moving
+// up/down/left/right onto cells equal to walkable. It returns the number of
+// steps from the nearest start to every cell it reaches. Unlike BFS it never
+// grows the grid, and one call covers every target.
+func (g *Grid[T]) Distances(walkable T, starts ...Coord) map[Coord]int {
+	dist := make(map[Coord]int)
+	for _, s := range starts {
+		dist[s] = 0
+	}
+	queue := slices.Clone(starts)
+	for len(queue) > 0 {
+		c := queue[0]
+		queue = queue[1:]
+		for _, d := range Directions4 {
+			n := c.Add(d)
+			if _, seen := dist[n]; !seen && g.InBounds(n) && g.Rows[n.Y][n.X] == walkable {
+				dist[n] = dist[c] + 1
+				queue = append(queue, n)
+			}
+		}
+	}
+	return dist
 }

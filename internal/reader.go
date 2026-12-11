@@ -32,3 +32,18 @@ func Reader() (lines []string) {
 	}
 	return lines
 }
+
+// SplitBlocks splits lines into groups separated by blank lines, the usual
+// layout for inputs that contain several sections. Empty groups are dropped.
+func SplitBlocks(lines []string) (blocks [][]string) {
+	var block []string
+	for _, line := range append(lines, "") {
+		if line != "" {
+			block = append(block, line)
+		} else if len(block) > 0 {
+			blocks = append(blocks, block)
+			block = nil
+		}
+	}
+	return blocks
+}

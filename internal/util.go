@@ -47,6 +47,14 @@ func Sum[T Number](nums []T) T {
 	return total
 }
 
+func Product[T Number](nums []T) T {
+	total := T(1)
+	for _, num := range nums {
+		total *= num
+	}
+	return total
+}
+
 func Subtract[T comparable](main, sub []T) []T {
 	exclude := make(map[T]struct{}, len(sub))
 	for _, item := range sub {
