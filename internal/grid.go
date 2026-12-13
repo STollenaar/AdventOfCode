@@ -374,6 +374,14 @@ func NewGrid(lines []string) (g Grid[string]) {
 	return g
 }
 
+// SideMiddles returns the middle cell of the top, right, bottom and left edge,
+// in that order (the same order as Compass). The size is taken from the first
+// row, so the grid should be rectangular.
+func (g *Grid[T]) SideMiddles() [4]Coord {
+	h, w := len(g.Rows), len(g.Rows[0])
+	return [4]Coord{{w / 2, 0}, {w - 1, h / 2}, {w / 2, h - 1}, {0, h / 2}}
+}
+
 // InBounds reports whether c is a cell of the grid.
 func (g *Grid[T]) InBounds(c Coord) bool {
 	return c.Y >= 0 && c.Y < len(g.Rows) && c.X >= 0 && c.X < len(g.Rows[c.Y])

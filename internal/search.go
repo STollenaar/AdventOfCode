@@ -1,5 +1,7 @@
 package internal
 
+import "container/heap"
+
 // AStar returns the fewest steps from start to a state where done is true,
 // where every step costs 1. next lists the states one step away, key turns a
 // state into something comparable for the visited set, and h estimates the
@@ -42,4 +44,46 @@ func AStar[S any, K comparable](start S, key func(S) K, next func(S) []S, h func
 		}
 	}
 	return 0, false
+}
+
+// Edge is a step to the state To that costs Cost (which must not be negative).
+type Edge[K comparable] struct {
+	To   K
+	Cost int
+}
+
+// Dijkstra returns the cheapest total cost from start to every state it can
+// reach, where next lists the steps out of a state and what each one costs.
+// Use it instead of AStar or Grid.Distances when steps cost different amounts.
+func Dijkstra[K comparable](start K, next func(K) []Edge[K]) map[K]int {
+	dist := map[K]int{start: 0}
+	pq := &costHeap[K]{{start, 0}}
+	for pq.Len() > 0 {
+		cur := heap.Pop(pq).(Edge[K])
+		if cur.Cost > dist[cur.To] {
+			continue // already reached more cheaply
+		}
+		for _, e := range next(cur.To) {
+			d := cur.Cost + e.Cost
+			if old, seen := dist[e.To]; !seen || d < old {
+				dist[e.To] = d
+				heap.Push(pq, Edge[K]{e.To, d})
+			}
+		}
+	}
+	return dist
+}
+
+// costHeap is a min-heap of states ordered by Cost, for container/heap.
+type costHeap[K comparable] []Edge[K]
+
+func (h costHeap[K]) Len() int           { return len(h) }
+func (h costHeap[K]) Less(i, j int) bool { return h[i].Cost < h[j].Cost }
+func (h costHeap[K]) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *costHeap[K]) Push(x any)        { *h = append(*h, x.(Edge[K])) }
+func (h *costHeap[K]) Pop() any {
+	old := *h
+	e := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return e
 }

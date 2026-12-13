@@ -1,7 +1,6 @@
 package main
 
 import (
-	"container/heap"
 	"fmt"
 	"regexp"
 
@@ -30,11 +29,17 @@ const (
 	west
 )
 
-var doorDirs = [4]internal.Coord{{X: 0, Y: -1}, {X: 1, Y: 0}, {X: 0, Y: 1}, {X: -1, Y: 0}}
-
-func doorCoords(g internal.Grid[string]) [4]internal.Coord {
-	h, w := len(g.Rows), len(g.Rows[0])
-	return [4]internal.Coord{{X: w / 2, Y: 0}, {X: w - 1, Y: h / 2}, {X: w / 2, Y: h - 1}, {X: 0, Y: h / 2}}
+// tableRow looks up the distance to each door's key in dist, or -1 if the
+// door was not reached.
+func tableRow[K comparable](dist map[K]int, key func(door int) K) (row [4]int) {
+	for door := range 4 {
+		if d, ok := dist[key(door)]; ok {
+			row[door] = d
+		} else {
+			row[door] = -1
+		}
+	}
+	return row
 }
 
 func main() {
@@ -47,16 +52,10 @@ func main() {
 			recursive: internal.NewGrid(blocks[i+1]),
 			mundane:   internal.NewGrid(blocks[i+2]),
 		}
-		doors := doorCoords(p.mundane)
-		for a := range 4 {
-			dist := p.mundane.Distances(".", doors[a])
-			for b := range 4 {
-				if d, ok := dist[doors[b]]; ok {
-					p.doorDist[a][b] = d
-				} else {
-					p.doorDist[a][b] = -1
-				}
-			}
+		doors := p.mundane.SideMiddles()
+		for door := range 4 {
+			dist := p.mundane.Distances(".", doors[door])
+			p.doorDist[door] = tableRow(dist, func(to int) internal.Coord { return doors[to] })
 		}
 		plans[room] = p
 	}
@@ -82,72 +81,28 @@ func shortestPath(plans map[string]*Plan, startRoom string, growth int) int {
 }
 
 func combine(rec internal.Grid[string], tables map[string]doorTable) (out doorTable) {
-	edges := doorCoords(rec)
-	for from := range 4 {
-		dist := doorDistances(rec, tables, node{edges[from], from})
-		for to := range 4 {
-			if d, ok := dist[node{edges[to], to}]; ok {
-				out[from][to] = d
-			} else {
-				out[from][to] = -1
-			}
-		}
-	}
-	return out
-}
-
-func doorDistances(rec internal.Grid[string], tables map[string]doorTable, start node) map[node]int {
-	dist := map[node]int{start: 0}
-	pq := &nodeQueue{{start, 0}}
-	push := func(n node, d int) {
-		if old, ok := dist[n]; !ok || d < old {
-			dist[n] = d
-			heap.Push(pq, queued{n, d})
-		}
-	}
-
-	for pq.Len() > 0 {
-		cur := heap.Pop(pq).(queued)
-		if cur.dist > dist[cur.node] {
-			continue // stale entry
-		}
-
-		// Walk to another door of the same cell.
+	next := func(cur node) (edges []internal.Edge[node]) {
 		room := rec.Rows[cur.tile.Y][cur.tile.X]
 		for door, d := range tables[room][cur.door] {
 			if door != cur.door && d >= 0 {
-				push(node{cur.tile, door}, cur.dist+d)
+				edges = append(edges, internal.Edge[node]{To: node{cur.tile, door}, Cost: d})
 			}
 		}
-
-		// Step through this door into the neighbouring cell.
-		next := cur.tile.Add(doorDirs[cur.door])
-		if rec.InBounds(next) {
-			push(node{next, (cur.door + 2) % 4}, cur.dist+1)
+		if tile := cur.tile.Add(internal.Compass[cur.door]); rec.InBounds(tile) {
+			edges = append(edges, internal.Edge[node]{To: node{tile, (cur.door + 2) % 4}, Cost: 1})
 		}
+		return edges
 	}
-	return dist
+
+	edges := rec.SideMiddles()
+	for door := range 4 {
+		dist := internal.Dijkstra(node{edges[door], door}, next)
+		out[door] = tableRow(dist, func(to int) node { return node{edges[to], to} })
+	}
+	return out
 }
 
 type node struct {
 	tile internal.Coord
 	door int
-}
-
-type queued struct {
-	node
-	dist int
-}
-
-type nodeQueue []queued
-
-func (q nodeQueue) Len() int           { return len(q) }
-func (q nodeQueue) Less(i, j int) bool { return q[i].dist < q[j].dist }
-func (q nodeQueue) Swap(i, j int)      { q[i], q[j] = q[j], q[i] }
-func (q *nodeQueue) Push(x any)        { *q = append(*q, x.(queued)) }
-func (q *nodeQueue) Pop() any {
-	old := *q
-	it := old[len(old)-1]
-	*q = old[:len(old)-1]
-	return it
 }
