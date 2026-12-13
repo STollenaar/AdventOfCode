@@ -1,5 +1,7 @@
 package internal
 
+import "cmp"
+
 // Coord is a plain (x, y) position. Unlike Point it has no Parent or Cost, so
 // it can be compared with == and used as a map key.
 type Coord struct{ X, Y int }
@@ -14,4 +16,10 @@ var Compass = [4]Coord{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}
 // Add returns c moved by d.
 func (c Coord) Add(d Coord) Coord {
 	return Coord{c.X + d.X, c.Y + d.Y}
+}
+
+// Compare orders coordinates in reading order: by Y, then by X. It fits
+// slices.SortFunc(coords, Coord.Compare).
+func (c Coord) Compare(d Coord) int {
+	return cmp.Or(cmp.Compare(c.Y, d.Y), cmp.Compare(c.X, d.X))
 }
